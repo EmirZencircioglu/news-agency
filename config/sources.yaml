@@ -1,0 +1,191 @@
+sources:
+  # ==========================================
+  # TÜRKİYE EKONOMİ, BANKACILIK VE PİYASALAR
+  # ==========================================
+  - id: bloomberg_ht
+    name: "Bloomberg HT"
+    region: "TR"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://www.bloomberght.com/rss/tum-haberler.xml"
+    enabled: true
+
+  - id: aa_ekonomi
+    name: "Anadolu Ajansı Ekonomi"
+    region: "TR"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://www.aa.com.tr/tr/rss/default?cat=ekonomi"
+    enabled: true
+
+  - id: ekonomim
+    name: "Ekonomim"
+    region: "TR"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://www.ekonomim.com/export/rss"
+    enabled: true
+
+  - id: dunya
+    name: "Dünya Gazetesi"
+    region: "TR"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://www.dunya.com/rss"
+    enabled: true
+
+  - id: bigpara
+    name: "Bigpara"
+    region: "TR"
+    default_category: "Sermaye Piyasaları"
+    type: "rss"
+    url: "https://bigpara.hurriyet.com.tr/rss/"
+    enabled: false # HTTP 403 bot koruması nedeniyle devre dışı; gerekirse Google News üzerinden takip edilebilir
+
+  - id: gnews_tr_bigpara
+    name: "Bigpara Piyasalar (Google News)"
+    region: "TR"
+    default_category: "Sermaye Piyasaları"
+    type: "google_news_rss"
+    url: "https://news.google.com/rss/search?q=site:bigpara.hurriyet.com.tr+borsa+OR+ekonomi+OR+banka&hl=tr&gl=TR&ceid=TR:tr"
+    enabled: true
+
+  - id: investing_tr_market
+    name: "Investing.com TR Piyasalar"
+    region: "TR"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://tr.investing.com/rss/market_overview.rss"
+    enabled: true
+
+  - id: investing_tr_stock
+    name: "Investing.com TR Hisse"
+    region: "TR"
+    default_category: "Sermaye Piyasaları"
+    type: "rss"
+    url: "https://tr.investing.com/rss/stock.rss"
+    enabled: true
+
+  - id: investing_tr_forex
+    name: "Investing.com TR Döviz"
+    region: "TR"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://tr.investing.com/rss/forex.rss"
+    enabled: true
+
+  - id: investing_tr_commodities
+    name: "Investing.com TR Emtia"
+    region: "TR"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://tr.investing.com/rss/commodities.rss"
+    enabled: true
+
+  - id: investing_tr_bonds
+    name: "Investing.com TR Tahvil"
+    region: "TR"
+    default_category: "Finans, Hazine & Portföy"
+    type: "rss"
+    url: "https://tr.investing.com/rss/bonds.rss"
+    enabled: true
+
+  # Resmi Kurumlar, Bankacılık, Sermaye Piyasaları & Teknik Bültenler (Google News TR hedefli akışlar)
+  - id: gnews_tr_banking
+    name: "TR Bankacılık & TCMB (Google News)"
+    region: "TR"
+    default_category: "Bankacılık"
+    type: "google_news_rss"
+    url: "https://news.google.com/rss/search?q=TCMB+OR+BDDK+OR+bankac%C4%B1l%C4%B1k+OR+%22para+politikas%C4%B1%22&hl=tr&gl=TR&ceid=TR:tr"
+    enabled: true
+
+  - id: gnews_tr_capital_markets
+    name: "TR Sermaye Piyasaları & KAP (Google News)"
+    region: "TR"
+    default_category: "Sermaye Piyasaları"
+    type: "google_news_rss"
+    url: "https://news.google.com/rss/search?q=SPK+OR+%22Borsa+%C4%B0stanbul%22+OR+%22sermaye+piyasalar%C4%B1%22+OR+%22halka+arz%22+OR+KAP&hl=tr&gl=TR&ceid=TR:tr"
+    enabled: true
+
+  - id: gnews_tr_technical
+    name: "TR Teknik Bültenler (Google News)"
+    region: "TR"
+    default_category: "Teknik Bülten"
+    type: "google_news_rss"
+    url: "https://news.google.com/rss/search?q=%22teknik+b%C3%BClten%22+OR+%22g%C3%BCnl%C3%BCk+b%C3%BClten%22+OR+%22arac%C4%B1+kurum%22+%22teknik+analiz%22&hl=tr&gl=TR&ceid=TR:tr"
+    enabled: true
+
+  - id: gnews_tr_treasury
+    name: "TR Hazine & Portföy Yönetimi (Google News)"
+    region: "TR"
+    default_category: "Finans, Hazine & Portföy"
+    type: "google_news_rss"
+    url: "https://news.google.com/rss/search?q=%22portf%C3%B6y+y%C3%B6netimi%22+OR+%22yat%C4%B1r%C4%B1m+fonu%22+OR+%22Hazine+ve+Maliye%22+OR+%22tahvil+ihalesi%22&hl=tr&gl=TR&ceid=TR:tr"
+    enabled: true
+
+  # ==========================================
+  # GLOBAL PİYASALAR VE MERKEZ BANKALARI
+  # ==========================================
+  - id: cnbc_economy
+    name: "CNBC Economy"
+    region: "Global"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258"
+    enabled: true
+
+  - id: cnbc_finance
+    name: "CNBC Finance"
+    region: "Global"
+    default_category: "Bankacılık"
+    type: "rss"
+    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664"
+    enabled: true
+
+  - id: cnbc_investing
+    name: "CNBC Investing"
+    region: "Global"
+    default_category: "Finans, Hazine & Portföy"
+    type: "rss"
+    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=15839069"
+    enabled: true
+
+  - id: marketwatch_top
+    name: "MarketWatch Top Stories"
+    region: "Global"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://feeds.content.dowjones.io/public/rss/mw_topstories"
+    enabled: true
+
+  - id: fed_press
+    name: "Federal Reserve (FED)"
+    region: "Global"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://www.federalreserve.gov/feeds/press_all.xml"
+    enabled: true
+
+  - id: ecb_press
+    name: "European Central Bank (ECB)"
+    region: "Global"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://www.ecb.europa.eu/rss/press.html"
+    enabled: true
+
+  - id: investing_global_economy
+    name: "Investing.com Global Economy"
+    region: "Global"
+    default_category: "Ekonomik Piyasalar"
+    type: "rss"
+    url: "https://www.investing.com/rss/news_14.rss"
+    enabled: true
+
+  - id: investing_global_stocks
+    name: "Investing.com Global Stocks"
+    region: "Global"
+    default_category: "Sermaye Piyasaları"
+    type: "rss"
+    url: "https://www.investing.com/rss/news_25.rss"
+    enabled: true

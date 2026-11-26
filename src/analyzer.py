@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import timezone
+from zoneinfo import ZoneInfo
+
+from google import genai
+from google.genai import types
+
+from src.models import NewsAnalysis, RawNewsItem
+
+logger = logging.getLogger(__name__)
+
+ISTANBUL_TZ = ZoneInfo("Europe/Istanbul")
+
+IMPORTANCE_RANK = {
+    "Düşük": 1,
+    "Orta": 2,
+    "Yüksek": 3,
+}
+
+SYSTEM_PROMPT = """Sen Türkiye ve küresel finans piyasalarını yakından izleyen deneyimli bir ekonomi editörüsün.
+Görevin, gelen haberleri veya teknik bültenleri inceleyip okuyucuya EN YALIN, SADE ve ANLAŞILIR Türkçe ile aktarmaktır.
+
+Kapsam Kuralları:
+1. Yalnızca şu 5 alanla doğrudan ilgili içerikleri `is_relevant: true` olarak işaretle:
+   - Ekonomik Piyasalar (makroekonomi, enflasyon, faiz, merkez bankaları, döviz, emtia, tahvil)
+   - Bankacılık (BDDK, TCMB düzenlemeleri, kredi/mevduat, banka bilançoları, sektör gelişmeleri)
+   - Sermaye Piyasaları (SPK, Borsa İstanbul, KAP bildirimleri, halka arzlar, küresel borsalar)
+   - Teknik Bülten (aracı kurum günlük/teknik bültenleri, endeks/hisse/kur destek-direnç seviyeleri)
+   - Finans, Hazine & Portföy (hazine ihaleleri, yatırım fonları, portföy yönetimi, varlık dağılımı)
+2. Alakasız içerikleri (ekonomik etkisi olmayan genel siyaset, spor, magazin, reklam/sponsorlu tanıtım, clickbait) `is_relevant: false` yap.
+
+Anlatım Kuralları:
+- Karmaşık finans jargonundan kaçın; zorunlu bir terim geçerse parantez içinde çok kısa açıkla.
+- Haber İngilizce ise doğal ve akıcı bir Türkçeye çevirerek özetle.
+- `plain_title`: Kısa, net, abartısız ve merak uyandırma tuzağına düşmeyen başlık (en fazla 100 karakter).
+- `summary_bullets`: "Ne oldu?" sorusunu yanıtlayan 2 veya 3 kısa madde.
+- `why_it_matters`: Piyasa, yatırımcı veya finans sektörü açısından neden önemli olduğunu açıklayan tek, net cümle.
+- `key_figures`: Sadece metinde açıkça verilen sayısal verileri, oranları veya teknik seviyeleri ekle. Metinde yoksa boş liste dön.
+- KESİNLİKLE metinde olmayan rakam, tarih, kurum veya kaynak uydurma. Yatırım tavsiyesi ("al", "sat", "tut") verme."""
+
+
+def meets_importance_threshold(importance: str, min_importance: str) -> bool:
+    return IMPORTANCE_RANK.get(importance, 2) >= IMPORTANCE_RANK.get(min_importance, 2)
+
+
+def build_analysis_prompt(item: RawNewsItem) -> str:
+    published_str = "Bilinmiyor"
+    if item.published_at is not None:
+        published_str = item.published_at.astimezone(ISTANBUL_TZ).strftime("%d.%m.%Y %H:%M TSİ")
+
+    content_text = item.body_text.strip() or item.summary_raw.strip() or "(Ek özet metni yok, başlıktan değerlendir)"
+    return (
+        f"Kaynak: {item.publisher} ({item.region})\n"
+        f"Varsayılan Kategori: {item.default_category}\n"
+        f"Yayın Zamanı: {published_str}\n"
+        f"Orijinal Başlık: {item.title}\n\n"
+        f"Haber İçeriği:\n{content_text}"
+    )
+
+
+class NewsAnalyzer:
+    """Gemini API kullanarak haberleri filtreler ve yalın Türkçeyle özetler."""
+
+    def __init__(self, api_key: str, model: str = "gemini-2.5-flash") -> None:
+        self.model = model
+        self._client = genai.Client(api_key=api_key)
+
+    def _call_sync(self, prompt: str) -> NewsAnalysis:
+        response = self._client.models.generate_content(
+            model=self.model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+                response_mime_type="application/json",
+                response_schema=NewsAnalysis,
+                temperature=0.2,
+            ),
+        )
+        if response.parsed is None:
+            raise ValueError("Gemini yapılandırılmış JSON yanıtı ayrıştırılamadı.")
+        if isinstance(response.parsed, NewsAnalysis):
+            return response.parsed
+        return NewsAnalysis.model_validate(response.parsed)
+
+    async def analyze(self, item: RawNewsItem, max_retries: int = 2) -> NewsAnalysis:
+        prompt = build_analysis_prompt(item)
+        last_exc: Exception | None = None
+
+        for attempt in range(max_retries + 1):
+            try:
+                return await asyncio.to_thread(self._call_sync, prompt)
+            except Exception as exc:
+                last_exc = exc
+                if attempt < max_retries:
+                    delay = 2.0 * (attempt + 1)
+                    logger.warning(
+                        "Gemini çağrısı yeniden deneniyor (%d/%d): %s",
+                        attempt + 1,
+                        max_retries,
+                        exc,
+                    )
+                    await asyncio.sleep(delay)
+
+        assert last_exc is not None
+        raise last_exc

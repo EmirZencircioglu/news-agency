@@ -1,0 +1,102 @@
+# Finans, Bankacılık & Ekonomi Anlık Telegram Haber Ajanı
+
+Türkiye ve küresel piyasalardaki güncel gelişmeleri, bankacılık ve sermaye piyasası duyurularını, aracı kurum teknik bültenlerini ve hazine/portföy haberlerini takip edip **Gemini API** ile en yalın Türkçeye dönüştüren ve her yeni haberi kaynakçasıyla birlikte **Telegram** üzerinden anlık ileten Python ajanı.
+
+## Öne Çıkan Özellikler
+- **5 Ana Odak Alanı:** Ekonomik Piyasalar, Bankacılık, Sermaye Piyasaları, Teknik Bültenler, Finans/Hazine & Portföy Yönetimi.
+- **Türkiye + Global Kaynaklar:** Bloomberg HT, Anadolu Ajansı Ekonomi, Ekonomim, Dünya, Bigpara, Investing.com (TR/Global), TCMB/BDDK/SPK/KAP/Teknik Bülten hedefli akışlar, CNBC, MarketWatch, FED ve ECB.
+- **Yalın Anlatım (Gemini API):** Karmaşık finans jargonunu sadeleştirir; İngilizce haberleri doğal Türkçeye çevirir; "Ne oldu?" ve "Kısaca Etki" özetini çıkarır.
+- **Güvenilir Kaynakça:** Yayıncı adı, TSİ yayın saati ve orijinal haber bağlantısı LLM tarafından üretilmez; doğrudan ham veriden deterministik olarak eklenir.
+- **Tekilleştirme ve Spam Koruması:** SQLite (`data/news_agent.db`) ile URL + başlık parmak izi tutar; ilk çalıştırmada eski haber yığınını otomatik görüldü sayıp sadece en güncel birkaç haberi iletir.
+- **Telegram Kontrol Komutları:** `/durum`, `/son`, `/kaynaklar`, `/duraklat`, `/devam`, `/yardim`.
+
+---
+
+## Proje Yapısı
+
+```text
+Banka_Ekonomi_Güncel_Haber_Agent/
+├── config/
+│   └── sources.yaml         # Türkiye & Global haber kaynakları listesi
+├── src/
+│   ├── main.py              # CLI ve ana zamanlayıcı döngüsü
+│   ├── config.py            # .env ve YAML yapılandırma yükleyici
+│   ├── models.py            # Veri modelleri ve Gemini Pydantic şeması
+│   ├── collector.py         # RSS/Atom toplayıcı, tekilleştirme, gövde zenginleştirici
+│   ├── analyzer.py          # Gemini API filtreleme ve yalın özetleme
+│   ├── formatter.py         # Telegram HTML mesaj ve kaynakça formatlayıcı
+│   ├── telegram_bot.py      # Telegram mesaj gönderimi ve bot komutları
+│   └── storage.py           # SQLite kalıcı durum ve tekilleştirme deposu
+├── tests/                   # Birim testleri
+├── .env.example             # Ortam değişkeni şablonu
+├── Dockerfile               # Bulut dağıtımı için container tanımı
+├── railway.toml             # Railway worker yapılandırması
+└── requirements.txt
+```
+
+---
+
+## Kurulum (Yerel Bilgisayar - Windows)
+
+### 1. Sanal Ortam ve Bağımlılıklar
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 2. Telegram Botu ve Chat ID Oluşturma
+1. Telegram'da `@BotFather` botuna `/newbot` yazarak yeni bir bot oluşturun ve size verilen **Bot Token**'ı alın.
+2. Oluşturduğunuz bota Telegram'dan girip `Başlat` (`/start`) deyin.
+3. Google AI Studio (<https://aistudio.google.com/apikey>) üzerinden ücretsiz/ücretli bir **GEMINI_API_KEY** alın.
+4. `.env.example` dosyasını `.env` adıyla kopyalayıp içine `GEMINI_API_KEY` ve `TELEGRAM_BOT_TOKEN` değerlerini yazın:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+5. `TELEGRAM_CHAT_ID` değerini bilmiyorsanız `TELEGRAM_CHAT_ID` boşken veya `@userinfobot` kullanarak öğrenebilirsiniz (ayrıca `https://api.telegram.org/bot<TOKEN>/getUpdates` adresinden `"chat":{"id":...}` alanı da görülebilir).
+
+### 3. Kaynakları ve Özetlemeyi Test Etme
+Tüm haber kaynaklarının canlı olarak veri döndürdüğünü doğrulayın:
+```powershell
+python -m src.main --check-sources
+```
+
+Telegram'a mesaj atmadan, terminalde örnek özetleri görmek için kuru çalışma yapın:
+```powershell
+python -m src.main --dry-run --once --limit 3
+```
+
+Mevcut eski haberleri bildirim atmadan veritabanına "görüldü" olarak işlemek isterseniz (isteğe bağlı):
+```powershell
+python -m src.main --seed
+```
+
+### 4. Ajanı Sürekli Çalıştırma
+```powershell
+python -m src.main
+```
+
+---
+
+## Telegram Komutları
+Bot çalışırken sohbet üzerinden şu komutları kullanabilirsiniz:
+- `/durum` — Aktif/duraklatıldı durumu, kaynak sayısı, son tarama zamanı ve istatistikler
+- `/son` — Gönderilen son 5 haberin bağlantılı listesi
+- `/kaynaklar` — Takip edilen Türkiye ve Global kaynaklar
+- `/duraklat` — Anlık haber gönderimini geçici olarak durdurur
+- `/devam` — Duraklatılan gönderimi yeniden başlatır
+- `/yardim` — Komut listesini gösterir
+
+---
+
+## Kaynak Ekleme / Düzenleme
+`config/sources.yaml` dosyasına yeni bir RSS kaynağı ekleyebilir veya `enabled: false` yaparak istemediğiniz kaynağı kapatabilirsiniz. Kod değişikliği gerekmez.
+
+---
+
+## Buluta Taşıma (7/24 Çalıştırma - Railway / Docker)
+Proje `Dockerfile` ve `railway.toml` ile doğrudan bulut worker dağıtımına hazırdır:
+1. Projeyi GitHub deposuna yükleyin (`.env` ve `data/` `.gitignore` ile hariç tutulmuştur).
+2. Railway üzerinde yeni bir servis oluşturup deponuzu bağlayın.
+3. Kalıcı depolama için servise `/data` yolunda bir **Volume** bağlayın.
+4. Ortam değişkenlerine (Variables) `.env` içindeki anahtarları ve `DB_PATH=/data/news_agent.db` değerini ekleyin.
