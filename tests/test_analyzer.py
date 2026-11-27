@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.analyzer import NewsAnalyzer, meets_importance_threshold
-from src.models import NewsAnalysis, RawNewsItem
+from src.models import ArchiveBriefing, NewsAnalysis, RawNewsItem
 
 
 def test_importance_threshold() -> None:
@@ -101,3 +101,37 @@ async def test_news_analyzer_falls_back_on_429_quota_error() -> None:
     second_call_model = mock_client.models.generate_content.call_args_list[1].kwargs["model"]
     assert first_call_model == "gemini-3.8-flash"
     assert second_call_model == "gemini-3.5-flash-lite"
+
+
+@pytest.mark.asyncio
+async def test_news_analyzer_answer_question_and_digest() -> None:
+    briefing = ArchiveBriefing(
+        headline="Bankacılık ve KAP Özeti",
+        answer_bullets=["GARAN kâr payı kararını KAP'ta duyurdu [#1]."],
+        bottom_line="Bankacılık tarafında temettü gündemi öne çıktı.",
+        cited_indices=[1],
+    )
+    mock_client = MagicMock()
+    mock_client.models.generate_content.return_value = SimpleNamespace(parsed=briefing)
+
+    articles = [
+        {
+            "plain_title": "GARAN temettü kararını açıkladı",
+            "category": "Bankacılık",
+            "importance": "Yüksek",
+            "source_name": "KAP • GARAN",
+            "summary_text": "Hisse başı temettü teklifi duyuruldu.",
+            "created_at": "2026-11-27T19:00:00+00:00",
+            "url": "https://www.kap.org.tr/tr/Bildirim/1703999",
+        }
+    ]
+
+    with patch("src.analyzer.genai.Client", return_value=mock_client):
+        analyzer = NewsAnalyzer(api_key="dummy-key", model="gemini-3.5-flash-lite")
+        qa_res = await analyzer.answer_question("GARAN ne açıkladı?", articles)
+        dig_res = await analyzer.build_digest(articles, "Son 12 Saat")
+
+    assert qa_res.headline == "Bankacılık ve KAP Özeti"
+    assert qa_res.cited_indices == [1]
+    assert dig_res.bottom_line == "Bankacılık tarafında temettü gündemi öne çıktı."
+    assert mock_client.models.generate_content.call_count == 2

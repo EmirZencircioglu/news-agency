@@ -13,10 +13,16 @@ import httpx
 from src.analyzer import NewsAnalyzer, meets_importance_threshold
 from src.collector import DEFAULT_HEADERS, enrich_article_body, fetch_all_sources
 from src.config import Settings, load_settings, load_sources
-from src.formatter import format_dry_run_preview, format_telegram_html
+from src.formatter import (
+    build_summary_text,
+    format_archive_list_html,
+    format_briefing_html,
+    format_dry_run_preview,
+    format_telegram_html,
+)
 from src.models import RawNewsItem, SourceConfig
 from src.storage import NewsStorage
-from src.telegram_bot import TelegramClient, poll_commands_loop
+from src.telegram_bot import TelegramClient, main_menu_keyboard, poll_commands_loop
 
 ISTANBUL_TZ = ZoneInfo("Europe/Istanbul")
 logger = logging.getLogger(__name__)
@@ -201,6 +207,37 @@ async def run_poll_cycle(
                 continue
 
             assert tg is not None
+            push_mode = storage.get_push_mode(default=settings.push_mode)
+            should_push = (push_mode == "all") or (
+                push_mode == "critical" and analysis.importance == "Yüksek"
+            )
+            summary_text = build_summary_text(analysis)
+            published_iso = item.published_at.isoformat() if item.published_at else ""
+
+            if not should_push:
+                storage.record_article(
+                    uid=item.uid,
+                    title_hash=item.title_hash,
+                    url=item.url,
+                    title=item.title,
+                    source_name=item.publisher,
+                    category=analysis.category,
+                    importance=analysis.importance,
+                    plain_title=analysis.plain_title,
+                    formatted_message=html_message,
+                    summary_text=summary_text,
+                    region=item.region,
+                    published_at=published_iso,
+                    status="archived",
+                )
+                logger.info(
+                    "Arşive eklendi [%s | %s]: %s",
+                    analysis.category,
+                    analysis.importance,
+                    analysis.plain_title,
+                )
+                continue
+
             try:
                 await tg.send_message(settings.telegram_chat_id, html_message)
                 storage.record_article(
@@ -213,6 +250,9 @@ async def run_poll_cycle(
                     importance=analysis.importance,
                     plain_title=analysis.plain_title,
                     formatted_message=html_message,
+                    summary_text=summary_text,
+                    region=item.region,
+                    published_at=published_iso,
                     status="sent",
                 )
                 logger.info("Telegram'a gönderildi: [%s] %s", analysis.category, analysis.plain_title)
@@ -227,8 +267,69 @@ async def run_poll_cycle(
                     category=analysis.category,
                     importance=analysis.importance,
                     plain_title=analysis.plain_title,
+                    summary_text=summary_text,
+                    region=item.region,
+                    published_at=published_iso,
                     status="failed",
                 )
+
+
+async def digest_scheduler_loop(
+    *,
+    tg: TelegramClient,
+    storage: NewsStorage,
+    analyzer: NewsAnalyzer,
+    settings: Settings,
+    stop_event: asyncio.Event,
+) -> None:
+    """Belirlenen TSİ saatlerinde (ör. 09:00, 18:30) otomatik toplu özet bülteni gönderir."""
+    if not settings.digest_times:
+        return
+
+    while not stop_event.is_set():
+        try:
+            now_tr = datetime.now(ISTANBUL_TZ)
+            slot_time = now_tr.strftime("%H:%M")
+            date_key = now_tr.strftime("%Y-%m-%d")
+
+            if slot_time in settings.digest_times and not storage.is_paused():
+                state_key = f"digest_sent:{date_key}:{slot_time}"
+                if storage.get_state(state_key) != "1":
+                    storage.set_state(state_key, "1")
+                    is_morning = now_tr.hour < 12
+                    window_hours = 14 if is_morning else 10
+                    window_label = (
+                        f"Sabah Bülteni ({slot_time} TSİ)"
+                        if is_morning
+                        else f"Akşam Bülteni ({slot_time} TSİ)"
+                    )
+                    articles = storage.get_digest_articles(hours=window_hours, limit=35)
+                    if articles:
+                        try:
+                            briefing = await analyzer.build_digest(articles, window_label)
+                            msg = format_briefing_html(
+                                f"🗞️ {window_label}", briefing, articles
+                            )
+                        except Exception as exc:
+                            logger.warning("Zamanlanmış bülten Gemini hatası: %s", exc)
+                            msg = format_archive_list_html(
+                                f"🗞️ {window_label}", articles[:10]
+                            )
+                        await tg.send_message(
+                            settings.telegram_chat_id,
+                            msg,
+                            reply_markup=main_menu_keyboard(),
+                        )
+                        logger.info("Zamanlanmış toplu özet gönderildi: %s", window_label)
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            logger.warning("Toplu özet zamanlayıcı hatası: %s", exc)
+
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=30.0)
+        except asyncio.TimeoutError:
+            pass
 
 
 async def async_main(args: argparse.Namespace) -> int:
@@ -306,6 +407,9 @@ async def async_main(args: argparse.Namespace) -> int:
                     sources=sources,
                     configured_chat_id=settings.telegram_chat_id,
                     stop_event=stop_event,
+                    analyzer=analyzer,
+                    default_push_mode=settings.push_mode,
+                    digest_times=settings.digest_times,
                 )
             )
 
@@ -342,11 +446,26 @@ async def async_main(args: argparse.Namespace) -> int:
                         pass
             return 0
 
+        active_mode = storage.get_push_mode(default=settings.push_mode)
         logger.info(
-            "Finans & Ekonomi Haber Ajanı başlatıldı (%d kaynak, tarama aralığı: %d sn).",
+            "Finans & Ekonomi Haber Ajanı başlatıldı (%d kaynak, tarama: %d sn, bildirim modu: %s, bülten: %s).",
             len(sources),
             settings.poll_interval_seconds,
+            active_mode,
+            ",".join(settings.digest_times) or "kapalı",
         )
+
+        digest_task: asyncio.Task | None = None
+        if not args.dry_run and tg is not None and analyzer is not None and settings.digest_times:
+            digest_task = asyncio.create_task(
+                digest_scheduler_loop(
+                    tg=tg,
+                    storage=storage,
+                    analyzer=analyzer,
+                    settings=settings,
+                    stop_event=stop_event,
+                )
+            )
 
         try:
             while not stop_event.is_set():
@@ -369,12 +488,13 @@ async def async_main(args: argparse.Namespace) -> int:
                     pass
         finally:
             stop_event.set()
-            if cmd_task is not None:
-                cmd_task.cancel()
-                try:
-                    await cmd_task
-                except asyncio.CancelledError:
-                    pass
+            for task in (cmd_task, digest_task):
+                if task is not None:
+                    task.cancel()
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
 
         return 0
     finally:

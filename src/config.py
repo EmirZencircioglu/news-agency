@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,6 +43,8 @@ class Settings:
     max_articles_per_cycle: int
     initial_notify_count: int
     min_importance: str
+    push_mode: str
+    digest_times: tuple[str, ...]
     fetch_article_body: bool
     db_path: Path
     sources_path: Path
@@ -84,6 +87,17 @@ def load_settings(env_path: Path | None = None) -> Settings:
     if min_imp not in {"Düşük", "Orta", "Yüksek"}:
         min_imp = "Orta"
 
+    push_mode = os.getenv("PUSH_MODE", "silent").strip().lower()
+    if push_mode not in {"critical", "all", "silent"}:
+        push_mode = "silent"
+
+    raw_digest = os.getenv("DIGEST_TIMES", "09:00,18:30")
+    digest_times = tuple(
+        part.strip()
+        for part in raw_digest.split(",")
+        if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", part.strip())
+    )
+
     default_fallbacks = "gemini-3.1-flash-lite,gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.8-flash"
     raw_fallbacks = os.getenv("GEMINI_FALLBACK_MODELS", default_fallbacks)
     fallback_models = tuple(
@@ -102,6 +116,8 @@ def load_settings(env_path: Path | None = None) -> Settings:
         max_articles_per_cycle=_parse_int(os.getenv("MAX_ARTICLES_PER_CYCLE"), 10, minimum=1),
         initial_notify_count=_parse_int(os.getenv("INITIAL_NOTIFY_COUNT"), 3, minimum=0),
         min_importance=min_imp,
+        push_mode=push_mode,
+        digest_times=digest_times,
         fetch_article_body=_parse_bool(os.getenv("FETCH_ARTICLE_BODY"), True),
         db_path=db_path,
         sources_path=sources_path,

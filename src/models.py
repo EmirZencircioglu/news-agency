@@ -89,3 +89,29 @@ class NewsAnalysis(BaseModel):
             "(ör. 'Politika faizi: %50'). Metinde yoksa boş liste dön."
         ),
     )
+
+
+class ArchiveBriefing(BaseModel):
+    """Arşiv soru-cevap ve günlük toplu özet bülteni için yapılandırılmış çıktı şeması."""
+
+    headline: str = Field(
+        description="Yanıtı veya bülteni özetleyen kısa, sade Türkçe başlık (en fazla 100 karakter)."
+    )
+    answer_bullets: list[str] = Field(
+        min_length=1,
+        max_length=7,
+        description=(
+            "Soruyu yanıtlayan veya dönemin öne çıkan gelişmelerini özetleyen 3-7 yalın Türkçe madde. "
+            "Mümkünse ilgili haber numarasını [#1] şeklinde belirt."
+        ),
+    )
+    bottom_line: str = Field(
+        description="Genel tabloyu özetleyen tek, net Türkçe sonuç cümlesi."
+    )
+    cited_indices: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Yanıtta gerçekten yararlanılan arşiv haberlerinin 1 tabanlı sıra numaraları "
+            "(ör. [1, 3]). İlgili haber yoksa veya kullanılmadıysa boş liste dön."
+        ),
+    )

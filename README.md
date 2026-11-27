@@ -78,14 +78,23 @@ python -m src.main
 
 ---
 
-## Telegram Komutları
-Bot çalışırken sohbet üzerinden şu komutları kullanabilirsiniz:
-- `/durum` — Aktif/duraklatıldı durumu, kaynak sayısı, son tarama zamanı ve istatistikler
-- `/son` — Gönderilen son 5 haberin bağlantılı listesi
+## Telegram Komutları ve Asistan Kullanımı
+Bot arka planda tüm kaynakları tarayıp SQLite arşivinde saklar. Varsayılan olarak **Sessiz Arşiv (`silent`)** modunda çalışır (anlık bildirim atmaz; `/mod` ile istediğiniz an `Sadece Kritik` veya `Orta + Kritik` seviyesine geçebilirsiniz) ve günde iki kez (`09:00` ve `18:30 TSİ`, `DIGEST_TIMES`) toplu bülten olarak özetlenir.
+
+**Doğrudan Soru-Cevap:** Bot sohbetine normal bir cümle yazarak arşivden yanıt ve kaynakça alabilirsiniz (ör. *"Bugün bankacılıkta ne oldu?"*, *"THYAO KAP bildirimleri nedir?"*).
+
+**Komutlar:**
+- `/menu` — Tıklanabilir hızlı erişim butonları
+- `/ozet` — Son 12 saatin genel piyasa & KAP özeti
+- `/kap` — Son BIST30 ve kritik KAP bildirimleri
+- `/ara <kelime>` — Arşivde hisse/konu arama (ör. `/ara THYAO`)
+- `/kategori` — Kategoriye göre haber listeleme
+- `/mod` — Anlık bildirim modunu değiştir (`critical`, `all`, `silent`)
+- `/durum` — Aktif/duraklatıldı durumu, mod, kaynak sayısı ve istatistikler
+- `/son` — Arşive eklenen son haberlerin bağlantılı listesi
 - `/kaynaklar` — Takip edilen Türkiye ve Global kaynaklar
-- `/duraklat` — Anlık haber gönderimini geçici olarak durdurur
-- `/devam` — Duraklatılan gönderimi yeniden başlatır
-- `/yardim` — Komut listesini gösterir
+- `/duraklat` / `/devam` — Akışı geçici olarak durdur / başlat
+- `/yardim` — Yardım ve komut listesi
 
 ---
 
