@@ -39,6 +39,7 @@ Anlatım Kuralları:
 - `summary_bullets`: "Ne oldu?" sorusunu yanıtlayan 2 veya 3 kısa madde.
 - `why_it_matters`: Piyasa, yatırımcı veya finans sektörü açısından neden önemli olduğunu açıklayan tek, net cümle.
 - `key_figures`: Sadece metinde açıkça verilen sayısal verileri, oranları veya teknik seviyeleri ekle. Metinde yoksa boş liste dön.
+- İçerik bir KAP (Kamuyu Aydınlatma Platformu) bildirimi ise `plain_title` içinde mutlaka şirket adını veya hisse kodunu (ör. THYAO, TTKOM, GARAN) belirt; hukuki/standart kalıp ifadeleri atlayıp somut tutar, oran, vade ve kararları yalın Türkçeyle öne çıkar.
 - KESİNLİKLE metinde olmayan rakam, tarih, kurum veya kaynak uydurma. Yatırım tavsiyesi ("al", "sat", "tut") verme."""
 
 
@@ -64,7 +65,7 @@ def build_analysis_prompt(item: RawNewsItem) -> str:
 class NewsAnalyzer:
     """Gemini API kullanarak haberleri filtreler ve yalın Türkçeyle özetler."""
 
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash") -> None:
+    def __init__(self, api_key: str, model: str = "gemini-3.8-flash") -> None:
         self.model = model
         self._client = genai.Client(api_key=api_key)
 

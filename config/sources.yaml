@@ -2,6 +2,14 @@ sources:
   # ==========================================
   # TÜRKİYE EKONOMİ, BANKACILIK VE PİYASALAR
   # ==========================================
+  - id: kap_critical
+    name: "KAP (BIST30 & Kritik Bildirimler)"
+    region: "TR"
+    default_category: "Sermaye Piyasaları"
+    type: "kap"
+    url: "https://www.kap.org.tr/tr/api/disclosure/list/main"
+    enabled: true
+
   - id: bloomberg_ht
     name: "Bloomberg HT"
     region: "TR"

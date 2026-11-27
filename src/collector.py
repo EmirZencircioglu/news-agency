@@ -12,6 +12,7 @@ import feedparser
 import httpx
 from bs4 import BeautifulSoup
 
+from src.kap_collector import extract_kap_body_text, fetch_kap_disclosures
 from src.models import RawNewsItem, SourceConfig
 
 logger = logging.getLogger(__name__)
@@ -162,6 +163,9 @@ async def fetch_source(
     source: SourceConfig,
 ) -> tuple[list[RawNewsItem], str | None]:
     """Tek bir kaynağı indirir ve ayrıştırır."""
+    if source.type == "kap":
+        return await fetch_kap_disclosures(client, source)
+
     try:
         resp = await client.get(source.url)
         resp.raise_for_status()
@@ -233,6 +237,18 @@ async def enrich_article_body(
     """Google News dışındaki haberlerin gövde metnini hafifçe zenginleştirir."""
     host = urlparse(item.url).netloc.lower()
     if "news.google.com" in host:
+        return item
+
+    if "kap.org.tr" in host:
+        try:
+            resp = await client.get(item.url, timeout=8.0)
+            resp.raise_for_status()
+            kap_text = extract_kap_body_text(resp.text, max_chars=max_chars)
+            if kap_text:
+                combined = f"{item.summary_raw}\n\nResmi Bildirim Metni:\n{kap_text}".strip()
+                item.body_text = combined[:max_chars].strip()
+        except Exception as exc:
+            logger.debug("KAP bildirim metni alınamadı (%s): %s", item.url, exc)
         return item
 
     try:
