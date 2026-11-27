@@ -55,3 +55,49 @@ async def test_news_analyzer_parses_structured_gemini_response() -> None:
     assert result.category == "Sermaye Piyasaları"
     assert result.plain_title == "SPK iki şirketin halka arzını onayladı"
     mock_client.models.generate_content.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_news_analyzer_falls_back_on_429_quota_error() -> None:
+    expected = NewsAnalysis(
+        is_relevant=True,
+        category="Bankacılık",
+        importance="Orta",
+        plain_title="Yedek model üzerinden analiz tamamlandı",
+        summary_bullets=["Ana model kotası dolduğunda yedek modele geçildi."],
+        why_it_matters="Kesintisiz haber akışı sürer.",
+        key_figures=[],
+    )
+
+    mock_client = MagicMock()
+    mock_client.models.generate_content.side_effect = [
+        RuntimeError("429 RESOURCE_EXHAUSTED"),
+        SimpleNamespace(parsed=expected),
+    ]
+
+    with patch("src.analyzer.genai.Client", return_value=mock_client):
+        analyzer = NewsAnalyzer(
+            api_key="dummy-key",
+            model="gemini-3.8-flash",
+            fallback_models=("gemini-3.5-flash-lite",),
+        )
+        item = RawNewsItem(
+            uid="u2",
+            title_hash="h2",
+            title="Test",
+            url="https://example.com/test",
+            source_id="src",
+            source_name="Test",
+            publisher="Test",
+            region="TR",
+            default_category="Bankacılık",
+            summary_raw="Özet",
+        )
+        result = await analyzer.analyze(item)
+
+    assert result.plain_title == "Yedek model üzerinden analiz tamamlandı"
+    assert mock_client.models.generate_content.call_count == 2
+    first_call_model = mock_client.models.generate_content.call_args_list[0].kwargs["model"]
+    second_call_model = mock_client.models.generate_content.call_args_list[1].kwargs["model"]
+    assert first_call_model == "gemini-3.8-flash"
+    assert second_call_model == "gemini-3.5-flash-lite"

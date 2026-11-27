@@ -65,13 +65,21 @@ def build_analysis_prompt(item: RawNewsItem) -> str:
 class NewsAnalyzer:
     """Gemini API kullanarak haberleri filtreler ve yalın Türkçeyle özetler."""
 
-    def __init__(self, api_key: str, model: str = "gemini-3.8-flash") -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "gemini-3.5-flash-lite",
+        fallback_models: tuple[str, ...] = (),
+    ) -> None:
         self.model = model
+        self.models: list[str] = [model] + [
+            m for m in fallback_models if m and m != model
+        ]
         self._client = genai.Client(api_key=api_key)
 
-    def _call_sync(self, prompt: str) -> NewsAnalysis:
+    def _call_sync(self, model_name: str, prompt: str) -> NewsAnalysis:
         response = self._client.models.generate_content(
-            model=self.model,
+            model=model_name,
             contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
@@ -86,24 +94,38 @@ class NewsAnalyzer:
             return response.parsed
         return NewsAnalysis.model_validate(response.parsed)
 
-    async def analyze(self, item: RawNewsItem, max_retries: int = 2) -> NewsAnalysis:
+    async def analyze(self, item: RawNewsItem, max_retries: int = 1) -> NewsAnalysis:
         prompt = build_analysis_prompt(item)
         last_exc: Exception | None = None
 
-        for attempt in range(max_retries + 1):
-            try:
-                return await asyncio.to_thread(self._call_sync, prompt)
-            except Exception as exc:
-                last_exc = exc
-                if attempt < max_retries:
-                    delay = 2.0 * (attempt + 1)
-                    logger.warning(
-                        "Gemini çağrısı yeniden deneniyor (%d/%d): %s",
-                        attempt + 1,
-                        max_retries,
-                        exc,
+        for model_name in self.models:
+            for attempt in range(max_retries + 1):
+                try:
+                    return await asyncio.to_thread(self._call_sync, model_name, prompt)
+                except Exception as exc:
+                    last_exc = exc
+                    err_text = str(exc)
+                    is_quota_or_missing = any(
+                        token in err_text
+                        for token in ("429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND")
                     )
-                    await asyncio.sleep(delay)
+                    if is_quota_or_missing:
+                        logger.warning(
+                            "Model '%s' kota/erişim hatası verdi, sonraki yedek modele geçiliyor: %s",
+                            model_name,
+                            err_text[:180],
+                        )
+                        break
+
+                    if attempt < max_retries:
+                        logger.warning(
+                            "Gemini çağrısı (%s) yeniden deneniyor (%d/%d): %s",
+                            model_name,
+                            attempt + 1,
+                            max_retries,
+                            err_text[:180],
+                        )
+                        await asyncio.sleep(2.0)
 
         assert last_exc is not None
         raise last_exc

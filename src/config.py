@@ -34,6 +34,7 @@ class Settings:
 
     gemini_api_key: str
     gemini_model: str
+    gemini_fallback_models: tuple[str, ...]
     telegram_bot_token: str
     telegram_chat_id: str
     poll_interval_seconds: int
@@ -83,9 +84,17 @@ def load_settings(env_path: Path | None = None) -> Settings:
     if min_imp not in {"Düşük", "Orta", "Yüksek"}:
         min_imp = "Orta"
 
+    default_fallbacks = "gemini-3.1-flash-lite,gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.8-flash"
+    raw_fallbacks = os.getenv("GEMINI_FALLBACK_MODELS", default_fallbacks)
+    fallback_models = tuple(
+        part.strip() for part in raw_fallbacks.split(",") if part.strip()
+    )
+
     return Settings(
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash",
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+        or "gemini-3.5-flash-lite",
+        gemini_fallback_models=fallback_models,
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
         poll_interval_seconds=_parse_int(os.getenv("POLL_INTERVAL_SECONDS"), 180, minimum=15),

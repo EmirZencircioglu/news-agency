@@ -247,7 +247,11 @@ async def async_main(args: argparse.Namespace) -> int:
         if not args.seed:
             if args.dry_run:
                 if settings.gemini_api_key:
-                    analyzer = NewsAnalyzer(settings.gemini_api_key, settings.gemini_model)
+                    analyzer = NewsAnalyzer(
+                        settings.gemini_api_key,
+                        settings.gemini_model,
+                        fallback_models=settings.gemini_fallback_models,
+                    )
                 else:
                     logger.warning(
                         "GEMINI_API_KEY ayarlı değil; --dry-run ham haber önizleme modunda çalışıyor."
@@ -255,11 +259,19 @@ async def async_main(args: argparse.Namespace) -> int:
             elif args.once:
                 settings.require_gemini()
                 settings.require_telegram()
-                analyzer = NewsAnalyzer(settings.gemini_api_key, settings.gemini_model)
+                analyzer = NewsAnalyzer(
+                        settings.gemini_api_key,
+                        settings.gemini_model,
+                        fallback_models=settings.gemini_fallback_models,
+                    )
                 tg = TelegramClient(settings.telegram_bot_token)
             else:
                 if settings.gemini_api_key:
-                    analyzer = NewsAnalyzer(settings.gemini_api_key, settings.gemini_model)
+                    analyzer = NewsAnalyzer(
+                        settings.gemini_api_key,
+                        settings.gemini_model,
+                        fallback_models=settings.gemini_fallback_models,
+                    )
                 if settings.telegram_bot_token:
                     tg = TelegramClient(settings.telegram_bot_token)
 
