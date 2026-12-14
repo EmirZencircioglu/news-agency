@@ -47,6 +47,8 @@ class Settings:
     digest_times: tuple[str, ...]
     fetch_article_body: bool
     db_path: Path
+    database_url: str
+    health_port: int
     sources_path: Path
     log_level: str
 
@@ -120,6 +122,8 @@ def load_settings(env_path: Path | None = None) -> Settings:
         digest_times=digest_times,
         fetch_article_body=_parse_bool(os.getenv("FETCH_ARTICLE_BODY"), True),
         db_path=db_path,
+        database_url=os.getenv("DATABASE_URL", "").strip(),
+        health_port=_parse_int(os.getenv("PORT"), 0, minimum=0),
         sources_path=sources_path,
         log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper() or "INFO",
     )

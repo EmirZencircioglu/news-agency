@@ -1,6 +1,7 @@
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
-from src.storage import NewsStorage
+from src.storage import NewsStorage, parse_postgres_url
 
 
 def test_storage_cold_start_and_dedup(tmp_path: Path) -> None:
@@ -109,4 +110,37 @@ def test_storage_archive_search_and_push_mode(tmp_path: Path) -> None:
         assert len(tr_hits) == 1
         assert tr_hits[0]["uid"] == "eco-1"
     finally:
+        store.close()
+
+
+def test_parse_postgres_url_and_mocked_postgres_backend(tmp_path: Path) -> None:
+    params = parse_postgres_url(
+        "postgresql://user%40db:p%40ss@ep-cool-host.aws.neon.tech:5432/neondb?sslmode=require"
+    )
+    assert params["user"] == "user@db"
+    assert params["password"] == "p@ss"
+    assert params["host"] == "ep-cool-host.aws.neon.tech"
+    assert params["port"] == 5432
+    assert params["database"] == "neondb"
+    assert params["ssl_context"] is True
+
+    local_params = parse_postgres_url("postgres://pg:secret@localhost:5432/localdb")
+    assert "ssl_context" not in local_params
+
+    mock_cursor = MagicMock()
+    mock_cursor.fetchone.return_value = ("silent",)
+    mock_cursor.description = [("value",)]
+    mock_conn = MagicMock()
+    mock_conn.cursor.return_value = mock_cursor
+
+    with patch("pg8000.dbapi.connect", return_value=mock_conn):
+        store = NewsStorage(
+            tmp_path / "unused.db",
+            database_url="postgresql://u:p@db.example.com:5432/app",
+        )
+        assert store.backend_name == "postgres"
+        assert store.get_push_mode() == "silent"
+        # SQL placeholder '?' PostgreSQL '%s' olarak dönüştürülmüş olmalı
+        last_sql = mock_cursor.execute.call_args_list[-1].args[0]
+        assert "%s" in last_sql and "?" not in last_sql
         store.close()

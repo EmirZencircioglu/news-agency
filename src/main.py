@@ -21,6 +21,7 @@ from src.formatter import (
     format_telegram_html,
 )
 from src.models import RawNewsItem, SourceConfig
+from src.health_server import start_health_server
 from src.storage import NewsStorage
 from src.telegram_bot import TelegramClient, main_menu_keyboard, poll_commands_loop
 
@@ -340,7 +341,8 @@ async def async_main(args: argparse.Namespace) -> int:
     if args.check_sources:
         return await check_sources_command(sources)
 
-    storage = NewsStorage(settings.db_path)
+    storage = NewsStorage(settings.db_path, database_url=settings.database_url)
+    health_server: asyncio.AbstractServer | None = None
     try:
         analyzer: NewsAnalyzer | None = None
         tg: TelegramClient | None = None
@@ -397,6 +399,13 @@ async def async_main(args: argparse.Namespace) -> int:
             except NotImplementedError:
                 # Windows event loop add_signal_handler desteklemez; KeyboardInterrupt yakalanır
                 pass
+
+        if settings.health_port > 0:
+            health_server = await start_health_server(
+                port=settings.health_port,
+                storage=storage,
+                default_push_mode=settings.push_mode,
+            )
 
         cmd_task: asyncio.Task | None = None
         if not args.dry_run and tg is not None:
@@ -498,6 +507,12 @@ async def async_main(args: argparse.Namespace) -> int:
 
         return 0
     finally:
+        if health_server is not None:
+            health_server.close()
+            try:
+                await health_server.wait_closed()
+            except Exception:
+                pass
         storage.close()
 
 

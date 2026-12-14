@@ -103,9 +103,17 @@ Bot arka planda tüm kaynakları tarayıp SQLite arşivinde saklar. Varsayılan 
 
 ---
 
-## Buluta Taşıma (7/24 Çalıştırma - Railway / Docker)
-Proje `Dockerfile` ve `railway.toml` ile doğrudan bulut worker dağıtımına hazırdır:
-1. Projeyi GitHub deposuna yükleyin (`.env` ve `data/` `.gitignore` ile hariç tutulmuştur).
-2. Railway üzerinde yeni bir servis oluşturup deponuzu bağlayın.
-3. Kalıcı depolama için servise `/data` yolunda bir **Volume** bağlayın.
-4. Ortam değişkenlerine (Variables) `.env` içindeki anahtarları ve `DB_PATH=/data/news_agent.db` değerini ekleyin.
+## Buluta Taşıma (7/24 Ücretsiz Çalıştırma — Render.com)
+Proje `render.yaml` Blueprint, `Dockerfile`, `/health` HTTP sağlık sunucusu ve kalıcı bulut **PostgreSQL (`DATABASE_URL`)** desteği ile doğrudan **Render.com Free Tier** (kredi kartı gerekmez, ayda 750 saat ücretsiz) üzerinde 7/24 çalışmaya hazırdır:
+
+1. **Render.com** hesabınızla giriş yapıp **New + → Blueprint** seçin ve `EmirZencircioglu/news-agency` deposunu bağlayın.
+2. Render `render.yaml` dosyasını otomatik okuyup ücretsiz Docker Web Service (`news-agency-worker`) oluşturacaktır. Gizli ortam değişkenlerini girin:
+   - `GEMINI_API_KEY`
+   - `TELEGRAM_BOT_TOKEN`
+   - `TELEGRAM_CHAT_ID`
+   - `DATABASE_URL` *(Opsiyonel ama önerilen: Ücretsiz **Neon.tech** veya **Supabase** PostgreSQL bağlantı adresi; girerseniz arşiv restart'larda hiç sıfırlanmaz. Boş bırakırsanız yerel SQLite kullanır.)*
+3. **7/24 Uyanık Tutma (Uyku Modunu Önleme):**
+   - Render ücretsiz servisleri 15 dk trafik gelmezse uykuya alır. Ücretsiz **[cron-job.org](https://cron-job.org)** veya **[UptimeRobot](https://uptimerobot.com)** üzerinden her **10 dakikada bir** `https://<servis-adiniz>.onrender.com/health` adresine `GET` veya `HEAD` pingi tanımlayın. Böylece ajan 7/24 uyanık kalır.
+
+### Alternatif: Railway / Docker
+İsterseniz `Dockerfile` + `railway.toml` ile herhangi bir Docker sunucusunda veya Railway'de `/data` Volume (`DB_PATH=/data/news_agent.db`) bağlayarak da çalıştırabilirsiniz.

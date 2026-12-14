@@ -14,4 +14,6 @@ COPY src/ ./src/
 
 RUN mkdir -p /app/data
 
+EXPOSE 10000
+
 CMD ["python", "-m", "src.main"]
