@@ -4,6 +4,8 @@ import asyncio
 import json
 import logging
 
+import httpx
+
 from src.storage import NewsStorage
 
 logger = logging.getLogger(__name__)
@@ -82,3 +84,36 @@ async def start_health_server(
     bound_port = server.sockets[0].getsockname()[1] if server.sockets else port
     logger.info("HTTP sağlık sunucusu başlatıldı: http://%s:%d/health", host, bound_port)
     return server
+
+
+async def self_ping_loop(
+    *,
+    external_url: str,
+    stop_event: asyncio.Event,
+    interval_seconds: int = 600,
+    initial_delay_seconds: int = 300,
+) -> None:
+    """Render dış adresine (/health) düzenli ping atarak 15 dk uyku modunu engeller."""
+    base = external_url.strip().rstrip("/")
+    if not base:
+        return
+    target = f"{base}/health" if not base.endswith("/health") else base
+    logger.info("Self-ping etkinleştirildi (%d sn aralıkla): %s", interval_seconds, target)
+
+    delay = float(initial_delay_seconds)
+    while not stop_event.is_set():
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=delay)
+            break
+        except asyncio.TimeoutError:
+            pass
+
+        delay = float(interval_seconds)
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(target)
+                logger.debug("Self-ping yanıtı (%s): HTTP %d", target, resp.status_code)
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            logger.debug("Self-ping hatası (%s): %s", target, exc)

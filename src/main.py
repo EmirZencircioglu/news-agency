@@ -21,7 +21,7 @@ from src.formatter import (
     format_telegram_html,
 )
 from src.models import RawNewsItem, SourceConfig
-from src.health_server import start_health_server
+from src.health_server import self_ping_loop, start_health_server
 from src.storage import NewsStorage
 from src.telegram_bot import TelegramClient, main_menu_keyboard, poll_commands_loop
 
@@ -476,6 +476,17 @@ async def async_main(args: argparse.Namespace) -> int:
                 )
             )
 
+        ping_task: asyncio.Task | None = None
+        if not args.dry_run and settings.render_external_url:
+            ping_task = asyncio.create_task(
+                self_ping_loop(
+                    external_url=settings.render_external_url,
+                    stop_event=stop_event,
+                    interval_seconds=600,
+                    initial_delay_seconds=300,
+                )
+            )
+
         try:
             while not stop_event.is_set():
                 await run_poll_cycle(
@@ -497,7 +508,7 @@ async def async_main(args: argparse.Namespace) -> int:
                     pass
         finally:
             stop_event.set()
-            for task in (cmd_task, digest_task):
+            for task in (cmd_task, digest_task, ping_task):
                 if task is not None:
                     task.cancel()
                     try:

@@ -49,6 +49,7 @@ class Settings:
     db_path: Path
     database_url: str
     health_port: int
+    render_external_url: str
     sources_path: Path
     log_level: str
 
@@ -124,6 +125,9 @@ def load_settings(env_path: Path | None = None) -> Settings:
         db_path=db_path,
         database_url=os.getenv("DATABASE_URL", "").strip(),
         health_port=_parse_int(os.getenv("PORT"), 0, minimum=0),
+        render_external_url=(
+            os.getenv("SELF_PING_URL") or os.getenv("RENDER_EXTERNAL_URL") or ""
+        ).strip(),
         sources_path=sources_path,
         log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper() or "INFO",
     )
